@@ -1,0 +1,87 @@
+:root {
+  font-family: system-ui, -apple-system, sans-serif;
+  background-color: #1e1e2e;
+  color: #cdd6f4;
+}
+
+/* Main Window */
+body {
+  margin: 0; display: flex; flex-direction: column;
+  padding: 15px 20px; height: 100vh;
+  box-sizing: border-box; overflow: hidden;
+}
+.header {
+  font-size: 0.9rem; letter-spacing: 2px;
+  color: #a6adc8; margin: 0 0 15px 0; font-weight: 600;
+}
+.input-group { margin-bottom: 10px; }
+input {
+  width: 100%; box-sizing: border-box;
+  background-color: #313244; border: 1px solid #45475a;
+  color: #cdd6f4; padding: 10px 15px; border-radius: 6px;
+  font-size: 0.95rem; outline: none;
+}
+input:focus { border-color: #89b4fa; }
+
+/* History Window */
+.history-body {
+  overflow-y: auto; display: block; height: auto; padding: 24px;
+}
+.history-layout { max-width: 750px; margin: 0 auto; }
+.history-list { display: flex; flex-direction: column; gap: 12px; }
+
+.session-card {
+  background-color: #242535; border: 1px solid #313244;
+  border-radius: 10px; padding: 16px; 
+  display: flex; /* <-- Flexbox instead of Grid */
+  align-items: center; gap: 24px; transition: border-color 0.2s;
+}
+.session-card:hover { border-color: #45475a; }
+
+.task-details { 
+  display: flex; flex-direction: column; gap: 4px; 
+  flex: 1 1 auto; /* <-- Allows it to stretch and fill space */
+  min-width: 0;   /* <-- Prevents it from blowing past the window */
+}
+
+.time-col, .delete-btn {
+  flex: 0 0 auto; /* <-- Forces them to stay exactly their natural size */
+}
+
+.task-title { 
+  font-weight: 10000; font-size: 1.05rem; color: #cdd6f4;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.task-meta { font-size: 0.8rem; color: #a6adc8; }
+
+.badge-group { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+.tag-badge {
+  background-color: #313244; color: #89b4fa; font-size: 0.75rem;
+  font-weight: 600; padding: 2px 8px; border-radius: 4px; text-transform: uppercase;
+}
+.status-badge {
+  font-size: 0.7rem; font-weight: bold; padding: 1px 6px;
+  border-radius: 4px; text-transform: uppercase;
+}
+.status-completed { background-color: rgba(166, 227, 161, 0.1); color: #a6e3a1; }
+.status-running { background-color: rgba(137, 180, 250, 0.1); color: #89b4fa; }
+.status-paused { background-color: rgba(249, 226, 175, 0.1); color: #f9e2af; }
+
+.time-col { display: flex; flex-direction: column; gap: 2px; }
+.time-label { font-size: 0.75rem; color: #6c7086; text-transform: uppercase; letter-spacing: 0.5px; }
+.time-val { font-family: monospace; font-size: 1.1rem; font-weight: 600; color: #cdd6f4; }
+
+#loading-trigger { text-align: center; padding: 20px; color: #6c7086; font-size: 0.9rem; }
+
+.delete-btn {
+  background: none; border: none; color: #f38ba8;
+  cursor: pointer; padding: 8px; border-radius: 6px;
+  transition: background 0.2s; display: flex; align-items: center; justify-content: center;
+}
+.delete-btn:hover { background: rgba(243, 139, 168, 0.1); }
+.stop-btn {
+  background: none; border: none; color: #fab387; /* A nice peach/orange */
+  cursor: pointer; padding: 8px; border-radius: 6px;
+  transition: background 0.2s; display: flex; align-items: center; justify-content: center;
+}
+.stop-btn:hover { background: rgba(250, 179, 135, 0.1); }
