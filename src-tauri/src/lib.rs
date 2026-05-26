@@ -7,7 +7,7 @@ pub mod timer;
 use os::{DesktopIntegration, SystemIntegration};
 use rusqlite::Connection;
 use std::sync::Mutex;
-use tauri::{Emitter, Listener, Manager, WindowEvent};
+use tauri::{Emitter, Listener, Manager, WebviewWindow, WindowEvent};
 use timer::CachedTimer;
 
 pub struct AppState {
@@ -20,6 +20,24 @@ fn sync_cache(state: &AppState) {
     let conn = state.db.lock().unwrap();
     let mut cache = state.cache.lock().unwrap();
     *cache = timer::get_cache_state(&conn).unwrap_or(None);
+}
+
+// Helper to center windows on the monitor but offset them slightly upwards
+fn show_at_visual_center(w: &WebviewWindow) {
+    if let Ok(Some(monitor)) = w.current_monitor() {
+        let m_size = monitor.size();
+        if let Ok(w_size) = w.outer_size() {
+            let x = (m_size.width as i32 - w_size.width as i32) / 2;
+            // Subtracting 1/10th of screen height moves it beautifully into the upper focal plane
+            let y =
+                ((m_size.height as i32 - w_size.height as i32) / 2) - (m_size.height as i32 / 10);
+            let _ = w.set_position(tauri::Position::Physical(tauri::PhysicalPosition::new(
+                x, y,
+            )));
+        }
+    }
+    w.show().unwrap();
+    w.set_focus().unwrap();
 }
 
 #[derive(serde::Serialize)]
@@ -72,28 +90,68 @@ fn fetch_history(limit: u32, offset: u32, state: tauri::State<AppState>) -> Vec<
 }
 
 #[tauri::command]
+fn get_tags(state: tauri::State<AppState>) -> Vec<String> {
+    let conn = state.db.lock().unwrap();
+    // Fetch unique tags, ordered alphabetically
+    let mut stmt = conn
+        .prepare("SELECT DISTINCT tag FROM sessions WHERE tag != '' ORDER BY tag ASC")
+        .unwrap();
+    let rows = stmt.query_map([], |row| row.get(0)).unwrap();
+    rows.flatten().collect()
+}
+
+#[derive(serde::Serialize)]
+struct TagStat {
+    tag: String,
+    total_seconds: i64,
+}
+
+#[tauri::command]
+fn get_tag_stats(state: tauri::State<AppState>) -> Vec<TagStat> {
+    let conn = state.db.lock().unwrap();
+    // Aggregate total focus time per tag
+    let mut stmt = conn
+        .prepare(
+            "SELECT s.tag, SUM(i.end_time - i.start_time) as total
+         FROM sessions s
+         JOIN session_intervals i ON s.id = i.session_id
+         WHERE i.interval_type = 'focus' AND i.end_time IS NOT NULL
+         GROUP BY s.tag
+         ORDER BY total DESC",
+        )
+        .unwrap();
+
+    let rows = stmt
+        .query_map([], |row| {
+            Ok(TagStat {
+                tag: row.get(0)?,
+                total_seconds: row.get(1).unwrap_or(0),
+            })
+        })
+        .unwrap();
+
+    rows.flatten().collect()
+}
+
+#[tauri::command]
 fn delete_session(
     id: String,
     state: tauri::State<AppState>,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
     let conn = state.db.lock().unwrap();
-
     let status: String = conn
         .query_row("SELECT status FROM sessions WHERE id = ?1", [&id], |row| {
             row.get(0)
         })
         .map_err(|e| e.to_string())?;
-
     if status != "completed" {
         return Err("Cannot delete an active session.".into());
     }
-
     conn.execute("DELETE FROM session_intervals WHERE session_id = ?1", [&id])
         .map_err(|e| e.to_string())?;
     conn.execute("DELETE FROM sessions WHERE id = ?1", [&id])
         .map_err(|e| e.to_string())?;
-
     let _ = app.emit("refresh-history", ());
     Ok(())
 }
@@ -146,13 +204,16 @@ pub fn run() {
 
                     if let Some(timer) = &*cache_lock {
                         let is_break = timer.status == "break";
-
                         let phase_focus = timer::get_phase_focus(timer);
                         let phase_break = timer::get_phase_break(timer);
                         let total_focus = timer::get_total_focus(timer);
                         let total_break = timer::get_total_break(timer);
 
-                        if is_break && phase_break >= timer::DEFAULT_BREAK_DURATION {
+                        // Limits now securely adapt to dynamic extensions
+                        if is_break
+                            && phase_break
+                                >= (timer::DEFAULT_BREAK_DURATION + timer.break_extension)
+                        {
                             drop(cache_lock);
                             app_handle_clone.emit("ipc-break-complete", ()).unwrap();
                             std::thread::sleep(std::time::Duration::from_millis(500));
@@ -166,7 +227,6 @@ pub fn run() {
                             continue;
                         }
 
-                        // Waybar displays the Pomodoro cycle time, History gets the total time!
                         let display_elapsed = if is_break { phase_break } else { phase_focus };
                         ticker_os.update_status_bar(
                             &timer.status,
@@ -200,12 +260,6 @@ pub fn run() {
                 {
                     let conn = state.db.lock().unwrap();
                     let _ = timer::toggle_active(&conn);
-                    if let Ok(Some((status, name, tag))) = timer::get_latest_session(&conn) {
-                        state.os.send_toast(
-                            "Solanum",
-                            &format!("Timer {}: [{}] {}", status, name, tag),
-                        );
-                    }
                 }
                 sync_cache(&state);
                 let _ = handle_clone.emit("refresh-history", ());
@@ -216,12 +270,6 @@ pub fn run() {
                 let state = handle_clone2.state::<AppState>();
                 {
                     let conn = state.db.lock().unwrap();
-                    if let Ok(Some((_, name, tag))) = timer::get_latest_session(&conn) {
-                        state.os.send_toast(
-                            "Solanum",
-                            &format!("Session Completed: [{}] {}", tag, name),
-                        );
-                    }
                     let _ = timer::stop_active(&conn);
                 }
                 sync_cache(&state);
@@ -234,7 +282,6 @@ pub fn run() {
                 {
                     let conn = state.db.lock().unwrap();
                     let _ = timer::start_break_interval(&conn);
-                    state.os.send_toast("Solanum", "Manual Break Started");
                 }
                 sync_cache(&state);
                 let _ = handle_clone3.emit("refresh-history", ());
@@ -246,15 +293,11 @@ pub fn run() {
                 {
                     let conn = state.db.lock().unwrap();
                     let _ = timer::finish_focus(&conn);
-                    state
-                        .os
-                        .send_toast("Solanum", "Time's up! Ready for a break?");
                 }
                 sync_cache(&state);
                 let _ = handle_work_complete.emit("refresh-history", ());
                 if let Some(w) = handle_work_complete.get_webview_window("work-alert") {
-                    w.show().unwrap();
-                    w.set_focus().unwrap();
+                    show_at_visual_center(&w); // Visual center trigger
                 }
             });
 
@@ -264,19 +307,14 @@ pub fn run() {
                 {
                     let conn = state.db.lock().unwrap();
                     let _ = timer::finish_break(&conn);
-                    state
-                        .os
-                        .send_toast("Solanum", "Break is over! Ready to focus?");
                 }
                 sync_cache(&state);
                 let _ = handle_break_complete.emit("refresh-history", ());
                 if let Some(w) = handle_break_complete.get_webview_window("break-alert") {
-                    w.show().unwrap();
-                    w.set_focus().unwrap();
+                    show_at_visual_center(&w); // Visual center trigger
                 }
             });
 
-            // NEW: The Delay button action
             let handle_delay = handle.clone();
             handle.listen("ipc-delay-break", move |_| {
                 let state = handle_delay.state::<AppState>();
@@ -288,7 +326,6 @@ pub fn run() {
                 let _ = handle_delay.emit("refresh-history", ());
             });
 
-            // NEW: The Start Break action
             let handle_start_break = handle.clone();
             handle.listen("ipc-start-break", move |_| {
                 let state = handle_start_break.state::<AppState>();
@@ -298,6 +335,18 @@ pub fn run() {
                 }
                 sync_cache(&state);
                 let _ = handle_start_break.emit("refresh-history", ());
+            });
+
+            // NEW: The Delay Break router
+            let handle_delay_break = handle.clone();
+            handle.listen("ipc-extend-break", move |_| {
+                let state = handle_delay_break.state::<AppState>();
+                {
+                    let conn = state.db.lock().unwrap();
+                    let _ = timer::delay_break(&conn);
+                }
+                sync_cache(&state);
+                let _ = handle_delay_break.emit("refresh-history", ());
             });
 
             if let Some(window) = app.get_webview_window("main") {
@@ -316,7 +365,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             submit_new_timer,
             fetch_history,
-            delete_session
+            delete_session,
+            get_tags,
+            get_tag_stats
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

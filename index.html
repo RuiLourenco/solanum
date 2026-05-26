@@ -6,10 +6,9 @@
     <title>Solanum</title>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
-  <body>
+  <body class = "launcher-window">
     <div class="container">
       <h1 class="header">SOLANUM</h1>
-      <form id="timer-form">
       <form id="timer-form">
         <div class="input-group">
           <input 
@@ -22,13 +21,9 @@
           />
         </div>
         <div class="input-group">
-          <input 
-            id="task-tag" 
-            type="text" 
-            placeholder="Tag (e.g., Code, Study)" 
-            autocomplete="off" 
-            required 
-          />
+          <input type="text" id="tag-input" placeholder="Tag" list="tag-list" />
+
+          <datalist id="tag-list"></datalist>
         </div>
         <button type="submit" style="display: none;">Start</button>
       </form>

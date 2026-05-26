@@ -14,6 +14,8 @@ pub struct Cli {
     pub break_session: bool,
     #[arg(long)]
     pub history: bool,
+    #[arg(long)]
+    pub stats: bool,
 }
 
 pub enum RunMode {
@@ -34,6 +36,8 @@ impl Cli {
             RunMode::Client("BREAK".to_string())
         } else if cli.history {
             RunMode::Client("HISTORY".to_string())
+        } else if cli.stats {
+            RunMode::Client("STATS".to_string())
         } else {
             RunMode::Daemon
         }

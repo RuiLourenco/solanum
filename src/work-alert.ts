@@ -12,5 +12,10 @@ document.getElementById("break-btn")?.addEventListener("click", async () => {
 });
 
 document.addEventListener("keydown", async (e) => {
-  if (e.key === "Escape") await getCurrentWindow().hide();
+  const isInput = document.activeElement?.tagName === "INPUT";
+
+  // Always close on Escape. Only close on 'q' if we aren't typing in a box!
+  if (e.key === "Escape" || (e.key.toLowerCase() === "q" && !isInput)) {
+    await getCurrentWindow().hide();
+  }
 });

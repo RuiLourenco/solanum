@@ -9,7 +9,10 @@ document.getElementById("resume-btn")?.addEventListener("click", async () => {
 
 // Allow escaping out of the alert without resuming
 document.addEventListener("keydown", async (e) => {
-  if (e.key === "Escape") {
+  const isInput = document.activeElement?.tagName === "INPUT";
+
+  // Always close on Escape. Only close on 'q' if we aren't typing in a box!
+  if (e.key === "Escape" || (e.key.toLowerCase() === "q" && !isInput)) {
     await getCurrentWindow().hide();
   }
 });

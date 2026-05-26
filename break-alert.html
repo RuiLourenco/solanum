@@ -7,21 +7,24 @@
       body { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; padding: 20px; box-sizing: border-box; text-align: center; }
       .title { font-size: 1.4rem; color: #a6e3a1; margin-bottom: 8px; font-weight: 600; }
       .subtitle { color: #a6adc8; margin-bottom: 24px; font-size: 0.95rem; }
-      .btn-group { display: flex; gap: 12px; width: 100%; }
+      .btn-group { display: flex; gap: 12px; width: 100%; margin-bottom: 10px; }
       .btn { flex: 1; border: none; padding: 12px; font-weight: bold; border-radius: 8px; cursor: pointer; transition: background 0.2s; }
       .btn-primary { background-color: #89b4fa; color: #1e1e2e; }
       .btn-primary:hover { background-color: #74c7ec; }
-      .btn-danger { background-color: #f38ba8; color: #1e1e2e; }
+      .btn-secondary { background-color: #45475a; color: #cdd6f4; }
+      .btn-secondary:hover { background-color: #585b70; }
+      .btn-danger { background-color: #f38ba8; color: #1e1e2e; width: 100%; }
       .btn-danger:hover { background-color: #eba0ac; }
     </style>
   </head>
   <body>
     <div class="title">Break Over!</div>
-    <div class="subtitle">Ready to resume, or task finished?</div>
+    <div class="subtitle">Ready to work, or still tied up?</div>
     <div class="btn-group">
+      <button id="delay-btn" class="btn btn-secondary">Delay (+5m)</button>
       <button id="resume-btn" class="btn btn-primary">Resume Focus</button>
-      <button id="stop-btn" class="btn btn-danger">Stop Task</button>
     </div>
+    <button id="stop-btn" class="btn btn-danger">Stop Task</button>
     <script type="module" src="/src/break-alert.ts"></script>
   </body>
 </html>

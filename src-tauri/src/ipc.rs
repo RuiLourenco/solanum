@@ -57,6 +57,18 @@ fn handle_command(app: &AppHandle, cmd: &str) {
             if let Some(window) = app.get_webview_window("history") {
                 window.show().unwrap();
                 window.set_focus().unwrap();
+            } else {
+                eprintln!(
+                    "--> IPC ERROR: Could not find the 'history' window. Check capabilities!"
+                );
+            }
+        }
+        "STATS" => {
+            if let Some(window) = app.get_webview_window("stats") {
+                window.show().unwrap();
+                window.set_focus().unwrap();
+            } else {
+                eprintln!("--> IPC ERROR: Could not find the 'stats' window. Check capabilities!");
             }
         }
         _ => {}

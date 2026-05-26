@@ -1,9 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window"; // Add this
+import { LogicalSize } from "@tauri-apps/api/dpi"; // <-- Add this import
+
 
 const form = document.getElementById("timer-form") as HTMLFormElement;
 const nameInput = document.getElementById("task-name") as HTMLInputElement;
-const tagInput = document.getElementById("task-tag") as HTMLInputElement;
+const tagInput = document.getElementById("tag-input") as HTMLInputElement;
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -28,7 +30,72 @@ form.addEventListener("submit", async (e) => {
 // Allow hitting Escape to hide the window without starting a timer
 // Reliable Escape Hatch
 document.addEventListener("keydown", async (e) => {
-  if (e.key === "Escape") {
+  const isInput = document.activeElement?.tagName === "INPUT";
+
+  // Always close on Escape. Only close on 'q' if we aren't typing in a box!
+  if (e.key === "Escape" || (e.key.toLowerCase() === "q" && !isInput)) {
     await getCurrentWindow().hide();
   }
 });
+
+// Call this function when the window loads
+async function loadTags() {
+  try {
+    const tags: string[] = await invoke("get_tags");
+    const dataList = document.getElementById("tag-list");
+    if (dataList) {
+      dataList.innerHTML = tags.map(tag => `<option value="${tag}">`).join("");
+    }
+  } catch (e) {
+    console.error("Failed to load tags", e);
+  }
+}
+
+// --- DYNAMIC WINDOW RESIZING (DEBUG EDITION) ---
+const updateWindowSize = async () => {
+  try {
+    const container = document.querySelector('.container') as HTMLElement;
+    if (!container) return;
+
+    const contentHeight = container.offsetHeight;
+    const requestedHeight = contentHeight + 40; 
+    
+    console.log(`%c[DEBUG] 1. Container says it needs: ${contentHeight}px`, "color: #a6e3a1; font-weight: bold;");
+    console.log(`%c[DEBUG] 2. Asking Tauri for: 350x${requestedHeight}`, "color: #89b4fa; font-weight: bold;");
+
+    const win = getCurrentWindow();
+    
+    // Tauri v2 uses outerSize() and innerSize(), NOT getSize()!
+    const sizeBefore = await win.outerSize();
+    console.log(`[DEBUG] 3. OS currently reports window size as: ${sizeBefore.width}x${sizeBefore.height} (Physical Pixels)`);
+
+    // Do the resize!
+    await win.setSize(new LogicalSize(350, requestedHeight));
+
+    // Wait a split second, then interrogate the OS again
+    setTimeout(async () => {
+      const sizeAfter = await win.outerSize();
+      console.log(`[DEBUG] 4. OS reports NEW size as: ${sizeAfter.width}x${sizeAfter.height} (Physical Pixels)`);
+      
+      // Calculate logical height (account for display scaling, e.g., 1.5x on high-res screens)
+      const scaleFactor = await win.scaleFactor();
+      const logicalHeightAfter = sizeAfter.height / scaleFactor;
+
+      if (Math.abs(logicalHeightAfter - requestedHeight) > 2) {
+        console.error(`%c[🚨 WM HIJACK] We asked for ${requestedHeight}px, but the OS forced it to ${logicalHeightAfter}px!`, "color: #f38ba8; font-size: 14px; font-weight: bold;");
+      } else {
+        console.log("%c[SUCCESS] Tauri obeyed the command!", "color: #a6e3a1; font-weight: bold;");
+      }
+    }, 150);
+
+  } catch (err) {
+    console.error("--> [🚨 ERROR] RESIZE FAILED:", err);
+  }
+};
+
+const container = document.querySelector('.container');
+if (container) {
+  const resizeObserver = new ResizeObserver(() => requestAnimationFrame(updateWindowSize));
+  resizeObserver.observe(container);
+}
+window.addEventListener('DOMContentLoaded', updateWindowSize);

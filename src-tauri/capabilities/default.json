@@ -6,10 +6,12 @@
     "main",
     "history",
     "work-alert",
-    "break-alert"
+    "break-alert",
+    "stats"
   ],
   "permissions": [
     "core:default",
-    "core:window:allow-hide"
+    "core:window:allow-hide",
+    "core:window:allow-set-size"
   ]
 }

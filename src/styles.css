@@ -4,12 +4,53 @@
   color: #cdd6f4;
 }
 
-/* Main Window */
-body {
-  margin: 0; display: flex; flex-direction: column;
-  padding: 15px 20px; height: 100vh;
-  box-sizing: border-box; overflow: hidden;
+/* --- Global Reset --- */
+html {
+  background-color: transparent !important; /* Let the OS window be invisible */
 }
+
+body {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: system-ui, -apple-system, sans-serif;
+  color: #cdd6f4;
+}
+
+/* --- The Launcher Window (Tiny, Transparent, No Scroll) --- */
+body.launcher-window {
+  background-color: transparent !important; 
+  overflow: hidden; 
+  padding: 20px; 
+}
+
+/* --- The History Window (Large, Solid, Scrollable) --- */
+body.history-body {
+  background-color: #1e1e2e !important; 
+  border-radius: 12px;           /* <-- The magic curves */
+  border: 1px solid #313244;     /* <-- Matches the launcher outline */
+  overflow-y: auto; 
+  height: 100vh; 
+  padding: 24px;
+}
+
+
+.container {
+  background-color: #1e1e2e;
+  padding: 20px;
+  box-sizing: border-box;
+  border-radius: 12px; /* Gives your launcher beautiful curved edges */
+  border: 1px solid #313244; /* Subtle outline to make it pop against your desktop */
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5); /* Drops a shadow onto the invisible window space */
+}
+
+body {
+  padding: 20px; 
+  box-sizing: border-box;
+  background-color: #1e1e2e;
+  overflow: hidden; 
+}
+
 .header {
   font-size: 0.9rem; letter-spacing: 2px;
   color: #a6adc8; margin: 0 0 15px 0; font-weight: 600;
@@ -49,7 +90,7 @@ input:focus { border-color: #89b4fa; }
 }
 
 .task-title { 
-  font-weight: 10000; font-size: 1.05rem; color: #cdd6f4;
+  font-weight:900; font-size: 1.05rem; color: #cdd6f4;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .task-meta { font-size: 0.8rem; color: #a6adc8; }

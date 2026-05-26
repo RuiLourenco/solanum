@@ -16,7 +16,8 @@
         "title": "Solanum",
         "label": "main",
         "width": 350,
-        "height": 180,
+        "height": 150,
+        "transparent": true,  
         "decorations": false,
         "alwaysOnTop": true,
         "resizable": false,
@@ -29,6 +30,17 @@
         "url": "/history.html",
         "width": 800,
         "height": 600,
+        "decorations": false,
+        "visible": false,
+        "center": true
+      },
+      {
+        "title": "Solanum Analytics",
+        "label": "stats",
+        "url": "/stats.html",
+        "width": 600,
+        "height": 500,
+        "decorations": false,
         "visible": false,
         "center": true
       },
