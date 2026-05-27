@@ -308,3 +308,72 @@ pub fn get_total_break(timer: &CachedTimer) -> i64 {
     }
     total
 }
+#[derive(serde::Serialize)]
+pub struct TodayTask {
+    pub id: String,
+    pub name: String,
+    pub tag: String,
+    pub status: String,
+    pub total_focus: i64,
+}
+
+#[derive(serde::Serialize)]
+pub struct TodayStats {
+    pub focus_time: i64,
+    pub break_time: i64,
+    pub tasks: Vec<TodayTask>,
+}
+
+pub fn get_today_stats(conn: &Connection) -> Result<TodayStats> {
+    // 1. Sum up total focus and break times for today
+    let mut stats_stmt = conn.prepare("
+        SELECT interval_type, SUM(IFNULL(end_time, CAST(strftime('%s', 'now') AS INTEGER)) - start_time)
+        FROM session_intervals
+        WHERE date(start_time, 'unixepoch', 'localtime') = date('now', 'localtime')
+        GROUP BY interval_type
+    ")?;
+
+    let mut focus_time = 0;
+    let mut break_time = 0;
+
+    let stats_iter = stats_stmt.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+    })?;
+
+    for stat in stats_iter.flatten() {
+        if stat.0 == "focus" {
+            focus_time += stat.1;
+        } else if stat.0 == "break" {
+            break_time += stat.1;
+        }
+    }
+
+    // 2. Fetch all individual tasks created today with their specific focus durations
+    let mut tasks_stmt = conn.prepare("
+        SELECT s.id, s.name, s.tag, s.status,
+               SUM(IFNULL(i.end_time, CAST(strftime('%s', 'now') AS INTEGER)) - i.start_time) as duration
+        FROM sessions s
+        LEFT JOIN session_intervals i ON s.id = i.session_id AND i.interval_type = 'focus'
+        WHERE date(s.created_at, 'unixepoch', 'localtime') = date('now', 'localtime')
+        GROUP BY s.id
+        ORDER BY s.created_at DESC
+    ")?;
+
+    let tasks_iter = tasks_stmt.query_map([], |row| {
+        Ok(TodayTask {
+            id: row.get(0)?,
+            name: row.get(1)?,
+            tag: row.get(2)?,
+            status: row.get(3)?,
+            total_focus: row.get(4).unwrap_or(0),
+        })
+    })?;
+
+    let tasks: Vec<TodayTask> = tasks_iter.flatten().collect();
+
+    Ok(TodayStats {
+        focus_time,
+        break_time,
+        tasks,
+    })
+}

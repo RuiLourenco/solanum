@@ -21,11 +21,10 @@
           />
         </div>
         <div class="input-group">
-          <input type="text" id="tag-input" placeholder="Tag" list="tag-list" />
-
-          <datalist id="tag-list"></datalist>
-        </div>
-        <button type="submit" style="display: none;">Start</button>
+          <input type="text" id="tag-input" placeholder="Tag" autocomplete="off" />
+          
+          <ul id="custom-tag-list" class="autocomplete-list"></ul>
+        </div>        <button type="submit" style="display: none;">Start</button>
       </form>
     </div>
     <script type="module" src="/src/main.ts"></script>

@@ -5,7 +5,6 @@ import { LogicalSize } from "@tauri-apps/api/dpi"; // <-- Add this import
 
 const form = document.getElementById("timer-form") as HTMLFormElement;
 const nameInput = document.getElementById("task-name") as HTMLInputElement;
-const tagInput = document.getElementById("tag-input") as HTMLInputElement;
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -38,18 +37,6 @@ document.addEventListener("keydown", async (e) => {
   }
 });
 
-// Call this function when the window loads
-async function loadTags() {
-  try {
-    const tags: string[] = await invoke("get_tags");
-    const dataList = document.getElementById("tag-list");
-    if (dataList) {
-      dataList.innerHTML = tags.map(tag => `<option value="${tag}">`).join("");
-    }
-  } catch (e) {
-    console.error("Failed to load tags", e);
-  }
-}
 
 // --- DYNAMIC WINDOW RESIZING (DEBUG EDITION) ---
 const updateWindowSize = async () => {
@@ -99,3 +86,62 @@ if (container) {
   resizeObserver.observe(container);
 }
 window.addEventListener('DOMContentLoaded', updateWindowSize);
+
+
+import { listen } from "@tauri-apps/api/event"; // <-- Make sure this is imported at the top!
+
+// --- CUSTOM AUTOCOMPLETE LOGIC ---
+const tagInput = document.getElementById("tag-input") as HTMLInputElement;
+const customTagList = document.getElementById("custom-tag-list") as HTMLUListElement;
+
+let availableTags: string[] = [];
+
+// 1. Fetch tags from Rust and save them to memory
+async function loadTags() {
+  try {
+    availableTags = await invoke("get_tags");
+  } catch (e) {
+    console.error("Failed to load tags", e);
+  }
+}
+
+// 2. Filter the tags based on what the user is typing
+function renderSuggestions(filterText: string = "") {
+  const lowerFilter = filterText.toLowerCase();
+  const filtered = availableTags.filter(t => t.toLowerCase().includes(lowerFilter));
+
+  if (filtered.length === 0) {
+    customTagList.classList.remove("active");
+    return;
+  }
+
+  // Populate the list
+  customTagList.innerHTML = filtered.map(t => `<li>${t}</li>`).join("");
+  customTagList.classList.add("active");
+
+  // Allow clicking a tag to select it
+  customTagList.querySelectorAll("li").forEach(li => {
+    li.addEventListener("click", () => {
+      tagInput.value = li.textContent || "";
+      customTagList.classList.remove("active");
+      tagInput.focus(); // Keep focus so they can hit Enter!
+    });
+  });
+}
+
+// Listeners to trigger the dropdown
+if (tagInput && customTagList) {
+  tagInput.addEventListener("input", () => renderSuggestions(tagInput.value));
+  tagInput.addEventListener("focus", () => renderSuggestions(tagInput.value));
+
+  // Hide the dropdown if you click somewhere else
+  document.addEventListener("click", (e) => {
+    if (!tagInput.contains(e.target as Node) && !customTagList.contains(e.target as Node)) {
+      customTagList.classList.remove("active");
+    }
+  });
+}
+
+loadTags();
+listen("refresh-history", loadTags);
+// ---------------------------------

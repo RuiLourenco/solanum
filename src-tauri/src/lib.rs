@@ -58,7 +58,13 @@ struct TickPayload {
     focus_elapsed: i64,
     break_elapsed: i64,
 }
-
+#[tauri::command]
+fn get_today_stats(
+    state: tauri::State<crate::AppState>,
+) -> Result<crate::timer::TodayStats, String> {
+    let conn = state.db.lock().unwrap();
+    crate::timer::get_today_stats(&conn).map_err(|e| e.to_string())
+}
 #[tauri::command]
 fn fetch_history(limit: u32, offset: u32, state: tauri::State<AppState>) -> Vec<HistoryRecord> {
     let conn = state.db.lock().unwrap();
@@ -367,7 +373,8 @@ pub fn run() {
             fetch_history,
             delete_session,
             get_tags,
-            get_tag_stats
+            get_tag_stats,
+            get_today_stats
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

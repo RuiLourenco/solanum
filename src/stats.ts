@@ -1,8 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
+// --- Interfaces ---
 interface TagStat { tag: string; total_seconds: number; }
 
+// --- Global Window Controls ---
 document.addEventListener("keydown", async (e) => {
   const isInput = document.activeElement?.tagName === "INPUT";
 
@@ -12,11 +14,71 @@ document.addEventListener("keydown", async (e) => {
   }
 });
 
+// --- Menu & View Toggle Logic ---
+const menuToggle = document.getElementById("menu-toggle");
+const dropdownMenu = document.getElementById("dropdown-menu");
+const menuItems = document.querySelectorAll(".menu-item");
+const viewSections = document.querySelectorAll(".view-section");
+const viewTitle = document.getElementById("view-title");
+
+// Toggle the burger menu
+menuToggle?.addEventListener("click", () => {
+  dropdownMenu?.classList.toggle("active");
+});
+
+// Hide menu if you click anywhere else
+document.addEventListener("click", (e) => {
+  if (!menuToggle?.contains(e.target as Node) && !dropdownMenu?.contains(e.target as Node)) {
+    dropdownMenu?.classList.remove("active");
+  }
+});
+
+// Switch Views
+menuItems.forEach(item => {
+  item.addEventListener("click", (e) => {
+    const targetView = (e.target as HTMLElement).getAttribute("data-view");
+    
+    // Update active styling on the dropdown text
+    menuItems.forEach(btn => btn.classList.remove("active"));
+    (e.target as HTMLElement).classList.add("active");
+    
+    // Hide all sections, then show the target one
+    viewSections.forEach(section => {
+      section.classList.remove("active");
+      if (section.id === `view-${targetView}`) {
+        section.classList.add("active");
+      }
+    });
+
+    // Update the main Header text
+    if (viewTitle) {
+      viewTitle.textContent = targetView === "today" ? "TODAY" : "ALL TIME";
+    }
+
+    // Close the dropdown
+    dropdownMenu?.classList.remove("active");
+  });
+});
+
+// --- Formatters ---
+
+// Used for the all-time bar chart (e.g., "1.5h")
 function formatHours(totalSeconds: number): string {
   const hours = (totalSeconds / 3600).toFixed(1);
   return `${hours}h`;
 }
 
+// Used for the today view (e.g., "1h 30m" or "45m")
+function formatTime(totalSeconds: number): string {
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  if (h > 0) return `${h}h ${m}m`;
+  return `${m}m`;
+}
+
+// --- Data Loaders ---
+
+// 1. Load ALL TIME Stats
 async function renderChart() {
   const container = document.getElementById("chart");
   if (!container) return;
@@ -29,11 +91,10 @@ async function renderChart() {
       return;
     }
 
-    // Find the max value to calculate percentage widths for the bars
     const maxSeconds = Math.max(...stats.map(s => s.total_seconds));
     
     container.innerHTML = stats.map(stat => {
-      const percentage = Math.max((stat.total_seconds / maxSeconds) * 100, 1); // Min 1% width
+      const percentage = Math.max((stat.total_seconds / maxSeconds) * 100, 1); 
       return `
         <div class="bar-row">
           <div class="bar-label" title="${stat.tag}">${stat.tag || "Uncategorized"}</div>
@@ -51,4 +112,43 @@ async function renderChart() {
   }
 }
 
+// 2. Load TODAY Stats
+async function loadTodayStats() {
+  try {
+    const data: any = await invoke("get_today_stats");
+    
+    document.getElementById("today-focus")!.textContent = formatTime(data.focus_time);
+    document.getElementById("today-break")!.textContent = formatTime(data.break_time);
+
+    const taskContainer = document.getElementById("today-tasks");
+    if (taskContainer) {
+      if (data.tasks.length === 0) {
+        taskContainer.innerHTML = `<div id="loading-trigger">No tasks logged yet today!</div>`;
+        return;
+      }
+
+      taskContainer.innerHTML = data.tasks.map((task: any) => `
+        <div class="session-card">
+          <div class="task-details">
+            <div class="badge-group">
+              <span class="tag-badge">${task.tag}</span>
+              <span class="status-badge status-${task.status}">${task.status.replace('_', ' ')}</span>
+            </div>
+            <div class="task-title" title="${task.name}">${task.name}</div>
+          </div>
+          <div class="time-col">
+            <span class="time-label">Focus</span>
+            <span class="time-val">${formatTime(task.total_focus)}</span>
+          </div>
+        </div>
+      `).join("");
+    }
+  } catch (error) {
+    console.error("Failed to load today's stats", error);
+  }
+}
+
+// --- Boot ---
+// Load both immediately so the data is ready no matter which view you click!
+loadTodayStats();
 renderChart();
