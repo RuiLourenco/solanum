@@ -15,6 +15,7 @@ body {
   box-sizing: border-box;
   font-family: system-ui, -apple-system, sans-serif;
   color: #cdd6f4;
+  -webkit-app-region: drag;
 }
 
 /* --- The Launcher Window (Tiny, Transparent, No Scroll) --- */
@@ -25,13 +26,23 @@ body.launcher-window {
 }
 
 /* --- The History Window (Large, Solid, Scrollable) --- */
+/* Body itself MUST stay transparent: a root/body background is propagated to the whole
+   window canvas as a rectangle, and border-radius on it is ignored. So we paint the
+   rounded, opaque card on a ::before pseudo-element instead (its radius IS honored). */
 body.history-body {
-  background-color: #1e1e2e !important; 
-  border-radius: 12px;           /* <-- The magic curves */
-  border: 1px solid #313244;     /* <-- Matches the launcher outline */
-  overflow-y: auto; 
-  height: 100vh; 
+  background-color: transparent !important;
+  overflow-y: auto;
+  height: 100vh;
   padding: 24px;
+}
+body.history-body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;                    /* sit behind the content */
+  background-color: #1e1e2e;      /* the solid window fill */
+  border-radius: 12px;           /* <-- The magic curves, now actually clipped */
+  border: 1px solid #313244;     /* <-- Matches the launcher outline */
 }
 
 
@@ -45,11 +56,94 @@ body.history-body {
 }
 
 body {
-  padding: 20px; 
+  padding: 20px;
   box-sizing: border-box;
   background-color: #1e1e2e;
-  overflow: hidden; 
+  overflow: hidden;
 }
+
+/* --- Start split-button (launcher): default duration + preset picker --- */
+.start-group {
+  position: relative;
+  display: flex;
+  width: 100%;
+  margin-top: 4px;
+  -webkit-app-region: no-drag; /* interactive controls must not drag the window */
+}
+.btn-start {
+  flex: 1;
+  border: none;
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 0.95rem;
+  background-color: #a6e3a1;
+  color: #1e1e2e;
+  padding: 12px;
+  border-radius: 8px 0 0 8px;
+  transition: background 0.2s;
+}
+.btn-start:hover { background-color: #94e289; }
+.start-group .chevron {
+  border: none;
+  cursor: pointer;
+  background-color: #94e289;
+  color: #1e1e2e;
+  padding: 0 12px;
+  font-weight: bold;
+  border-left: 1px solid #7fd67a;
+  border-radius: 0 8px 8px 0;
+  transition: background 0.2s;
+}
+.start-group .chevron:hover { background-color: #7fd67a; }
+/* In normal flow (not an overlay): the launcher window auto-sizes to its content, so an
+   overlay opening upward has no room and clips. Being in-flow makes the window grow to fit. */
+.preset-menu {
+  background-color: #181825;
+  border: 1px solid #45475a;
+  border-radius: 8px;
+  padding: 6px;
+  margin-bottom: 8px;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  -webkit-app-region: no-drag;
+}
+.preset-menu.active { display: flex; }
+.preset-menu .menu-item { text-align: center; font-weight: 600; }
+
+/* Custom-minutes row at the bottom of the duration menu */
+.custom-duration {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid #313244;
+}
+.custom-duration input {
+  flex: 1;
+  min-width: 0;
+  background-color: #1e1e2e;
+  border: 1px solid #45475a;
+  color: #cdd6f4;
+  border-radius: 4px;
+  padding: 6px 8px;
+  font-size: 0.9rem;
+  -webkit-app-region: no-drag;
+}
+.custom-duration input:focus { outline: none; border-color: #a6e3a1; }
+.custom-duration button {
+  background-color: #a6e3a1;
+  color: #1e1e2e;
+  border: none;
+  border-radius: 4px;
+  padding: 6px 12px;
+  font-weight: bold;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: background 0.2s;
+}
+.custom-duration button:hover { background-color: #94e289; }
 
 .header {
   font-size: 0.9rem; letter-spacing: 2px;
@@ -264,3 +358,14 @@ input:focus { border-color: #89b4fa; }
 .bar-track { background-color: #313244; border-radius: 6px; height: 24px; width: 100%; overflow: hidden; }
 .bar-fill { background-color: #89b4fa; height: 100%; width: 0%; transition: width 1s cubic-bezier(0.4, 0, 0.2, 1); border-radius: 6px; }
 .bar-value { font-size: 0.85rem; color: #a6adc8; font-family: monospace; }
+/* Update this in src/styles.css */
+#view-today {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  
+  /* Adds the scroll constraint */
+  max-height: 400px; /* Adjust this to fit your preferred window size */
+  overflow-y: auto;
+  padding-right: 8px; /* Prevents scrollbar from covering content */
+}

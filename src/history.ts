@@ -171,3 +171,9 @@ const observer = new IntersectionObserver(
   { rootMargin: "150px" }
 );
 observer.observe(trigger);
+
+// Hide the window the moment it loses focus
+getCurrentWindow().listen("tauri://blur", async () => {
+  await getCurrentWindow().hide();
+});
+

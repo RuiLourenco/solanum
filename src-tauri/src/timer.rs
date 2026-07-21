@@ -40,6 +40,7 @@ pub struct CachedTimer {
     pub status: String,
     pub focus_extension: i64,
     pub break_extension: i64, // NEW
+    pub work_duration: i64,   // per-session focus length (seconds)
     pub total_focus: i64,
     pub total_break: i64,
     pub phase_focus: i64,
@@ -50,12 +51,12 @@ pub struct CachedTimer {
 
 pub fn get_cache_state(conn: &Connection) -> Result<Option<CachedTimer>> {
     let session_res = conn.query_row(
-        "SELECT id, name, status, focus_extension, break_extension FROM sessions WHERE status NOT IN ('completed') ORDER BY created_at DESC LIMIT 1",
+        "SELECT id, name, status, focus_extension, break_extension, work_duration FROM sessions WHERE status NOT IN ('completed') ORDER BY created_at DESC LIMIT 1",
         [],
-        |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?, row.get::<_, i64>(3)?, row.get::<_, i64>(4)?))
+        |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?, row.get::<_, i64>(3)?, row.get::<_, i64>(4)?, row.get::<_, i64>(5)?))
     );
 
-    let (id, name, status, focus_extension, break_extension) = match session_res {
+    let (id, name, status, focus_extension, break_extension, work_duration) = match session_res {
         Ok(s) => s,
         Err(_) => return Ok(None),
     };
@@ -114,6 +115,7 @@ pub fn get_cache_state(conn: &Connection) -> Result<Option<CachedTimer>> {
         status,
         focus_extension,
         break_extension,
+        work_duration,
         total_focus,
         total_break,
         phase_focus,
@@ -132,10 +134,10 @@ pub fn get_latest_session(conn: &Connection) -> Result<Option<(String, String, S
     .optional()
 }
 
-pub fn start_new(conn: &Connection, name: &str, tag: &str) -> Result<()> {
+pub fn start_new(conn: &Connection, name: &str, tag: &str, work_seconds: i64) -> Result<()> {
     let _ = stop_active(conn);
     let session_id = uuid::Uuid::now_v7().to_string();
-    conn.execute("INSERT INTO sessions (id, name, tag, status, created_at, focus_extension, break_extension) VALUES (?1, ?2, ?3, ?4, CAST(strftime('%s', 'now') AS INTEGER), 0, 0)", params![session_id, name, tag, SessionState::Running.as_str()])?;
+    conn.execute("INSERT INTO sessions (id, name, tag, status, created_at, focus_extension, break_extension, work_duration) VALUES (?1, ?2, ?3, ?4, CAST(strftime('%s', 'now') AS INTEGER), 0, 0, ?5)", params![session_id, name, tag, SessionState::Running.as_str(), work_seconds])?;
     conn.execute("INSERT INTO session_intervals (session_id, start_time, interval_type) VALUES (?1, CAST(strftime('%s', 'now') AS INTEGER), 'focus')", params![session_id])?;
     Ok(())
 }
@@ -171,30 +173,30 @@ pub fn toggle_active(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-pub fn delay_focus(conn: &Connection) -> Result<()> {
+pub fn delay_focus(conn: &Connection, seconds: i64) -> Result<()> {
     if let Ok(session_id) = conn.query_row(
         "SELECT id FROM sessions WHERE status = 'focus_finished' ORDER BY created_at DESC LIMIT 1",
         [],
         |row| row.get::<_, String>(0),
     ) {
         conn.execute(
-            "UPDATE sessions SET status = 'running', focus_extension = focus_extension + ?2 WHERE id = ?1", 
-            params![session_id, DEFAULT_FOCUS_EXTENSION_DURATION]
+            "UPDATE sessions SET status = 'running', focus_extension = focus_extension + ?2 WHERE id = ?1",
+            params![session_id, seconds]
         )?;
         conn.execute("INSERT INTO session_intervals (session_id, start_time, interval_type) VALUES (?1, CAST(strftime('%s', 'now') AS INTEGER), 'focus')", params![session_id])?;
     }
     Ok(())
 }
 
-pub fn delay_break(conn: &Connection) -> Result<()> {
+pub fn delay_break(conn: &Connection, seconds: i64) -> Result<()> {
     if let Ok(session_id) = conn.query_row(
         "SELECT id FROM sessions WHERE status = 'break_finished' ORDER BY created_at DESC LIMIT 1",
         [],
         |row| row.get::<_, String>(0),
     ) {
         conn.execute(
-            "UPDATE sessions SET status = 'break', break_extension = break_extension + ?2 WHERE id = ?1", 
-            params![session_id, DEFAULT_BREAK_EXTENSION_DURATION]
+            "UPDATE sessions SET status = 'break', break_extension = break_extension + ?2 WHERE id = ?1",
+            params![session_id, seconds]
         )?;
         conn.execute("INSERT INTO session_intervals (session_id, start_time, interval_type) VALUES (?1, CAST(strftime('%s', 'now') AS INTEGER), 'break')", params![session_id])?;
     }

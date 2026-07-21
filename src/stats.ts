@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { listen } from "@tauri-apps/api/event"; // <-- Import listen
 
 // --- Interfaces ---
 interface TagStat { tag: string; total_seconds: number; }
@@ -148,7 +149,33 @@ async function loadTodayStats() {
   }
 }
 
-// --- Boot ---
-// Load both immediately so the data is ready no matter which view you click!
-loadTodayStats();
-renderChart();
+// --- Refresh Logic ---
+async function refreshStats() {
+  await loadTodayStats();
+  await renderChart();
+}
+
+// Hide the window the moment it loses focus
+getCurrentWindow().listen("tauri://blur", async () => {
+  await getCurrentWindow().hide();
+});
+
+// Listen for the same event that updates the history list
+listen("refresh-history", () => {
+  // Only refresh if the window is currently visible to save resources
+  getCurrentWindow().isVisible().then(visible => {
+    if (visible) {
+      refreshStats();
+    }
+  });
+});
+
+// Also refresh when the window gains focus (e.g., when unhidden via the IPC "STATS" command)
+getCurrentWindow().onFocusChanged(({ payload: focused }) => {
+  if (focused) {
+    refreshStats();
+  }
+});
+
+// Initial boot load
+refreshStats();

@@ -22,9 +22,23 @@
         </div>
         <div class="input-group">
           <input type="text" id="tag-input" placeholder="Tag" autocomplete="off" />
-          
+
           <ul id="custom-tag-list" class="autocomplete-list"></ul>
-        </div>        <button type="submit" style="display: none;">Start</button>
+        </div>
+        <div id="duration-menu" class="preset-menu">
+          <button type="button" class="menu-item" data-minutes="15">15 min</button>
+          <button type="button" class="menu-item" data-minutes="30">30 min</button>
+          <button type="button" class="menu-item" data-minutes="45">45 min</button>
+          <button type="button" class="menu-item" data-minutes="60">60 min</button>
+          <button type="button" class="menu-item" data-minutes="90">90 min</button>
+          <div class="custom-duration">
+            <input type="number" id="custom-minutes" min="1" max="600" placeholder="Custom min…" />
+          </div>
+        </div>
+        <div class="start-group">
+          <button type="submit" id="start-btn" class="btn-start" data-minutes="25">Start · 25m</button>
+          <button type="button" id="duration-more-btn" class="chevron" aria-label="Pick focus duration">▾</button>
+        </div>
       </form>
     </div>
     <script type="module" src="/src/main.ts"></script>

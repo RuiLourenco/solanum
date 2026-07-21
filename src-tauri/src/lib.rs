@@ -22,22 +22,37 @@ fn sync_cache(state: &AppState) {
     *cache = timer::get_cache_state(&conn).unwrap_or(None);
 }
 
-// Helper to center windows on the monitor but offset them slightly upwards
-fn show_at_visual_center(w: &WebviewWindow) {
-    if let Ok(Some(monitor)) = w.current_monitor() {
-        let m_size = monitor.size();
-        if let Ok(w_size) = w.outer_size() {
-            let x = (m_size.width as i32 - w_size.width as i32) / 2;
-            // Subtracting 1/10th of screen height moves it beautifully into the upper focal plane
-            let y =
-                ((m_size.height as i32 - w_size.height as i32) / 2) - (m_size.height as i32 / 10);
-            let _ = w.set_position(tauri::Position::Physical(tauri::PhysicalPosition::new(
-                x, y,
-            )));
-        }
+// Show an alert as a full-monitor overlay. Wayland blocks apps from stealing keyboard focus,
+// so a small popup can always be clicked away from. Instead we blanket the whole monitor:
+// nothing else is reachable, forcing the user to pick a button. The window stays transparent
+// (not OS-fullscreen) so the dimmed/blurred backdrop shows the desktop through it.
+fn show_overlay(w: &WebviewWindow) {
+    // Show first so the surface is mapped — on Wayland current_monitor() is None while hidden.
+    let _ = w.show();
+    let _ = w.set_always_on_top(true);
+    // Wayland forbids focus-steal and self-positioning, but we CAN resize: blow the window up
+    // to fill the monitor so nothing behind it is reachable.
+    if let Some(monitor) = w
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| w.primary_monitor().ok().flatten())
+    {
+        let size = *monitor.size();
+        let _ = w.set_size(tauri::PhysicalSize::new(size.width, size.height));
     }
-    w.show().unwrap();
-    w.set_focus().unwrap();
+    let _ = w.set_focus();
+}
+
+// Parse an "extend by N minutes" event payload (a JSON scalar like `25`) into seconds.
+// Falls back to `default_seconds` when the payload is empty/unparseable.
+fn parse_extension_seconds(payload: &str, default_seconds: i64) -> i64 {
+    payload
+        .trim()
+        .trim_matches('"')
+        .parse::<i64>()
+        .map(|minutes| minutes * 60)
+        .unwrap_or(default_seconds)
 }
 
 #[derive(serde::Serialize)]
@@ -166,13 +181,19 @@ fn delete_session(
 fn submit_new_timer(
     name: &str,
     tag: &str,
+    work_minutes: Option<i64>,
     state: tauri::State<AppState>,
     window: tauri::Window,
     app: tauri::AppHandle,
 ) {
+    // Fall back to the classic 25 min if the UI sends nothing/garbage; floor at 1 min.
+    let work_seconds = work_minutes
+        .filter(|m| *m > 0)
+        .map(|m| m * 60)
+        .unwrap_or(timer::DEFAULT_WORK_DURATION);
     {
         let conn = state.db.lock().unwrap();
-        if timer::start_new(&conn, name, tag).is_ok() {
+        if timer::start_new(&conn, name, tag, work_seconds).is_ok() {
             state
                 .os
                 .send_toast("Solanum", &format!("Timer Started: [{}] {}", tag, name));
@@ -225,7 +246,7 @@ pub fn run() {
                             std::thread::sleep(std::time::Duration::from_millis(500));
                             continue;
                         } else if timer.status == "running"
-                            && phase_focus >= (timer::DEFAULT_WORK_DURATION + timer.focus_extension)
+                            && phase_focus >= (timer.work_duration + timer.focus_extension)
                         {
                             drop(cache_lock);
                             app_handle_clone.emit("ipc-work-complete", ()).unwrap();
@@ -303,7 +324,7 @@ pub fn run() {
                 sync_cache(&state);
                 let _ = handle_work_complete.emit("refresh-history", ());
                 if let Some(w) = handle_work_complete.get_webview_window("work-alert") {
-                    show_at_visual_center(&w); // Visual center trigger
+                    show_overlay(&w);
                 }
             });
 
@@ -317,16 +338,20 @@ pub fn run() {
                 sync_cache(&state);
                 let _ = handle_break_complete.emit("refresh-history", ());
                 if let Some(w) = handle_break_complete.get_webview_window("break-alert") {
-                    show_at_visual_center(&w); // Visual center trigger
+                    show_overlay(&w);
                 }
             });
 
             let handle_delay = handle.clone();
-            handle.listen("ipc-delay-break", move |_| {
+            handle.listen("ipc-delay-break", move |event| {
+                let seconds = parse_extension_seconds(
+                    event.payload(),
+                    timer::DEFAULT_FOCUS_EXTENSION_DURATION,
+                );
                 let state = handle_delay.state::<AppState>();
                 {
                     let conn = state.db.lock().unwrap();
-                    let _ = timer::delay_focus(&conn);
+                    let _ = timer::delay_focus(&conn, seconds);
                 }
                 sync_cache(&state);
                 let _ = handle_delay.emit("refresh-history", ());
@@ -345,11 +370,15 @@ pub fn run() {
 
             // NEW: The Delay Break router
             let handle_delay_break = handle.clone();
-            handle.listen("ipc-extend-break", move |_| {
+            handle.listen("ipc-extend-break", move |event| {
+                let seconds = parse_extension_seconds(
+                    event.payload(),
+                    timer::DEFAULT_BREAK_EXTENSION_DURATION,
+                );
                 let state = handle_delay_break.state::<AppState>();
                 {
                     let conn = state.db.lock().unwrap();
-                    let _ = timer::delay_break(&conn);
+                    let _ = timer::delay_break(&conn, seconds);
                 }
                 sync_cache(&state);
                 let _ = handle_delay_break.emit("refresh-history", ());
@@ -365,6 +394,17 @@ pub fn run() {
             WindowEvent::CloseRequested { api, .. } => {
                 window.hide().unwrap();
                 api.prevent_close();
+            }
+            // Backstop: while an alert is visible it must never lose focus. If the user
+            // clicks away, snap it back to the front and re-focus it so a decision is forced.
+            WindowEvent::Focused(false) => {
+                let label = window.label();
+                if (label == "work-alert" || label == "break-alert")
+                    && window.is_visible().unwrap_or(false)
+                {
+                    let _ = window.set_always_on_top(true);
+                    let _ = window.set_focus();
+                }
             }
             _ => {}
         })

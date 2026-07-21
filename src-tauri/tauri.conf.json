@@ -30,6 +30,7 @@
         "url": "/history.html",
         "width": 800,
         "height": 600,
+        "transparent": true,
         "decorations": false,
         "visible": false,
         "center": true
@@ -40,6 +41,7 @@
         "url": "/stats.html",
         "width": 600,
         "height": 500,
+        "transparent": true,
         "decorations": false,
         "visible": false,
         "center": true
@@ -49,10 +51,11 @@
         "label": "work-alert",
         "url": "/work-alert.html",
         "width": 320,
-        "height": 180,
+        "height": 200,
+        "transparent": true,
         "decorations": false,
         "alwaysOnTop": true,
-        "resizable": false,
+        "focus": true,
         "skipTaskbar": true,
         "center": true,
         "visible": false
@@ -62,10 +65,11 @@
         "label": "break-alert",
         "url": "/break-alert.html",
         "width": 320,
-        "height": 180,
+        "height": 200,
+        "transparent": true,
         "decorations": false,
         "alwaysOnTop": true,
-        "resizable": false,
+        "focus": true,
         "skipTaskbar": true,
         "center": true,
         "visible": false

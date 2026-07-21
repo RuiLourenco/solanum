@@ -4,23 +4,81 @@
     <meta charset="UTF-8" />
     <link rel="stylesheet" href="/src/styles.css" />
     <style>
-      body { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; padding: 20px; box-sizing: border-box; text-align: center; }
+      html { background: transparent !important; }
+      /* The window covers the whole monitor; the body is the dimmed/blurred backdrop so
+         nothing behind it is reachable, and the card floats in the middle. */
+      body {
+        margin: 0;
+        width: 100vw; height: 100vh;
+        display: flex; align-items: center; justify-content: center;
+        background-color: rgba(17, 17, 27, 0.55);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        overflow: hidden;
+      }
+      .alert-card {
+        position: relative;
+        width: 320px; max-width: 88vw;
+        box-sizing: border-box;
+        padding: 28px 24px;
+        text-align: center;
+        background-color: #1e1e2e;
+        border: 1px solid #313244;
+        border-radius: 16px;
+        box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+      }
       .title { font-size: 1.4rem; color: #89b4fa; margin-bottom: 8px; font-weight: 600; }
-      .subtitle { color: #a6adc8; margin-bottom: 24px; font-size: 0.95rem; }
-      .btn-group { display: flex; gap: 12px; width: 100%; }
+      .subtitle { color: #a6adc8; margin-bottom: 20px; font-size: 0.95rem; }
+      .btn-group { display: flex; gap: 12px; width: 100%; margin-bottom: 10px; }
       .btn { flex: 1; border: none; padding: 12px; font-weight: bold; border-radius: 8px; cursor: pointer; transition: background 0.2s; }
       .btn-primary { background-color: #a6e3a1; color: #1e1e2e; }
       .btn-primary:hover { background-color: #94e289; }
       .btn-secondary { background-color: #45475a; color: #cdd6f4; }
       .btn-secondary:hover { background-color: #585b70; }
+      .btn-danger { background-color: #f38ba8; color: #1e1e2e; width: 100%; }
+      .btn-danger:hover { background-color: #eba0ac; }
+
+      /* Split "Extend" control: main button + chevron that opens a preset popover */
+      .extend-group { flex: 1; position: relative; display: flex; }
+      .extend-group .btn-extend { flex: 1; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+      .chevron {
+        border: none; cursor: pointer; background-color: #45475a; color: #cdd6f4;
+        padding: 0 10px; font-weight: bold; border-left: 1px solid #585b70;
+        border-top-right-radius: 8px; border-bottom-right-radius: 8px; transition: background 0.2s;
+      }
+      .chevron:hover { background-color: #585b70; }
+      .preset-menu {
+        position: absolute; bottom: calc(100% + 6px); left: 0; right: 0;
+        background-color: #181825; border: 1px solid #45475a; border-radius: 8px; padding: 6px;
+        display: none; flex-direction: column; gap: 2px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); z-index: 100;
+      }
+      .preset-menu.active { display: flex; }
+      .menu-item {
+        background: transparent; border: none; color: #a6adc8; padding: 8px 12px;
+        text-align: center; border-radius: 4px; cursor: pointer; font-size: 0.9rem; font-weight: 600;
+      }
+      .menu-item:hover { background-color: #313244; color: #cdd6f4; }
     </style>
   </head>
   <body>
-    <div class="title">Focus Complete</div>
-    <div class="subtitle">Ready to rest, or need more time?</div>
-    <div class="btn-group">
-      <button id="delay-btn" class="btn btn-secondary">Delay (+5m)</button>
-      <button id="break-btn" class="btn btn-primary">Start Break</button>
+    <div class="alert-card">
+      <div class="title">Focus Complete</div>
+      <div class="subtitle">Ready to rest, or need more time?</div>
+      <div class="btn-group">
+        <div class="extend-group">
+          <button id="delay-btn" class="btn btn-secondary btn-extend" data-minutes="5">Extend +5m</button>
+          <button id="delay-more-btn" class="chevron" aria-label="More extend options">▾</button>
+          <div id="preset-menu" class="preset-menu">
+            <button class="menu-item" data-minutes="10">+10 min</button>
+            <button class="menu-item" data-minutes="25">+25 min</button>
+            <button class="menu-item" data-minutes="45">+45 min</button>
+            <button class="menu-item" data-minutes="60">+60 min</button>
+          </div>
+        </div>
+        <button id="break-btn" class="btn btn-primary">Start Break</button>
+      </div>
+      <button id="stop-btn" class="btn btn-danger">Stop Task</button>
     </div>
     <script type="module" src="/src/work-alert.ts"></script>
   </body>

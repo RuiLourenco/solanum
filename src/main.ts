@@ -6,24 +6,72 @@ import { LogicalSize } from "@tauri-apps/api/dpi"; // <-- Add this import
 const form = document.getElementById("timer-form") as HTMLFormElement;
 const nameInput = document.getElementById("task-name") as HTMLInputElement;
 
+// Chosen focus length; the plain Start button / Enter use the 25 min default.
+let selectedMinutes = 25;
+
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
-  
+
   const name = nameInput.value.trim();
   const tag = tagInput.value.trim();
-  
+
   if (name && tag) {
     try {
       // Send the data to the Rust daemon
-      await invoke("submit_new_timer", { name, tag });
-      
+      await invoke("submit_new_timer", { name, tag, workMinutes: selectedMinutes });
+
       // Clear the inputs for the next time you trigger the shortcut
       nameInput.value = "";
       tagInput.value = "";
+      if (customInput) customInput.value = "";
+      setSelectedMinutes(25); // reset to default (label + value) for the next session
     } catch (error) {
       console.error("Failed to start timer:", error);
     }
   }
+});
+
+// --- START DURATION SPLIT BUTTON ---
+const durationMenu = document.getElementById("duration-menu");
+const durationMoreBtn = document.getElementById("duration-more-btn");
+
+// Keep the chevron pointing toward where the menu will go: up when open, down when closed.
+function setDurationMenuOpen(open: boolean) {
+  durationMenu?.classList.toggle("active", open);
+  if (durationMoreBtn) durationMoreBtn.textContent = open ? "▴" : "▾";
+}
+
+durationMoreBtn?.addEventListener("click", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  setDurationMenuOpen(!durationMenu?.classList.contains("active"));
+});
+// Selecting a duration just arms the Start button (which is what actually starts the timer).
+const startBtn = document.getElementById("start-btn");
+function setSelectedMinutes(mins: number) {
+  selectedMinutes = mins;
+  if (startBtn) startBtn.textContent = `Start · ${mins}m`;
+}
+
+// Picking a preset updates the Start button label and closes the menu.
+document.querySelectorAll<HTMLElement>("#duration-menu .menu-item").forEach((item) => {
+  item.addEventListener("click", () => {
+    setSelectedMinutes(Number(item.dataset.minutes) || 25);
+    setDurationMenuOpen(false);
+  });
+});
+// Custom duration: typing minutes live-updates the Start button (empty falls back to 25).
+const customInput = document.getElementById("custom-minutes") as HTMLInputElement | null;
+customInput?.addEventListener("input", () => {
+  const val = Number(customInput.value);
+  setSelectedMinutes(val > 0 ? val : 25);
+});
+// Close the duration menu when clicking outside the split button or the menu itself.
+document.addEventListener("click", (e) => {
+  const target = e.target as Node;
+  const inGroup = document.querySelector(".start-group")?.contains(target);
+  const inMenu = durationMenu?.contains(target);
+  if (!inGroup && !inMenu) setDurationMenuOpen(false);
 });
 
 // Allow hitting Escape to hide the window without starting a timer
@@ -141,6 +189,11 @@ if (tagInput && customTagList) {
     }
   });
 }
+// Hide the window the moment it loses focus
+getCurrentWindow().listen("tauri://blur", async () => {
+  setDurationMenuOpen(false); // don't reopen with a stale menu
+  await getCurrentWindow().hide();
+});
 
 loadTags();
 listen("refresh-history", loadTags);

@@ -29,7 +29,8 @@ pub fn init() -> rusqlite::Result<rusqlite::Connection> {
             tag TEXT NOT NULL,
             status TEXT NOT NULL,
             created_at INTEGER NOT NULL,
-            completed_at INTEGER
+            completed_at INTEGER,
+            work_duration INTEGER DEFAULT 1500
         )",
         [],
     )?;
@@ -58,6 +59,12 @@ pub fn init() -> rusqlite::Result<rusqlite::Connection> {
 
     let _ = conn.execute(
         "ALTER TABLE sessions ADD COLUMN break_extension INTEGER DEFAULT 0",
+        [],
+    );
+
+    // Per-session focus duration (seconds). Older rows default to the classic 25 min.
+    let _ = conn.execute(
+        "ALTER TABLE sessions ADD COLUMN work_duration INTEGER DEFAULT 1500",
         [],
     );
 
