@@ -189,8 +189,21 @@ if (tagInput && customTagList) {
     }
   });
 }
+// Dragging the window (via data-tauri-drag-region) hands control to the WM, which on
+// Linux/WebKitGTK fires a blur. Track an in-progress drag so it doesn't hide mid-drag.
+let draggingWindow = false;
+document.addEventListener("mousedown", (e) => {
+  if ((e.target as HTMLElement).closest("[data-tauri-drag-region]")) {
+    draggingWindow = true;
+  }
+});
+window.addEventListener("mouseup", () => { draggingWindow = false; });
+// The move loop can swallow the mouseup, so also clear the flag when focus returns.
+getCurrentWindow().listen("tauri://focus", () => { draggingWindow = false; });
+
 // Hide the window the moment it loses focus
 getCurrentWindow().listen("tauri://blur", async () => {
+  if (draggingWindow) return; // keep it visible while the user is dragging it
   setDurationMenuOpen(false); // don't reopen with a stale menu
   await getCurrentWindow().hide();
 });
