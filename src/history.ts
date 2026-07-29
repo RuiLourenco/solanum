@@ -172,8 +172,20 @@ const observer = new IntersectionObserver(
 );
 observer.observe(trigger);
 
+// Dragging the window (via data-tauri-drag-region) hands control to the WM, which fires a
+// tauri://blur that would otherwise auto-hide the window mid-drag. That blur lands within a
+// few ms of the mousedown on a drag region, whereas a real "click away" blur comes much
+// later, so we only suppress the hide for blurs that immediately follow a drag grab.
+let dragGrabAt = 0;
+document.addEventListener("mousedown", (e) => {
+  if ((e.target as HTMLElement).closest("[data-tauri-drag-region]")) {
+    dragGrabAt = performance.now();
+  }
+}, true);
+
 // Hide the window the moment it loses focus
 getCurrentWindow().listen("tauri://blur", async () => {
+  if (performance.now() - dragGrabAt < 500) return; // blur was caused by starting a drag
   await getCurrentWindow().hide();
 });
 
