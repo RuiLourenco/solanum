@@ -149,6 +149,12 @@ body {
   font-size: 0.9rem; letter-spacing: 2px;
   color: #a6adc8; margin: 0 0 15px 0; font-weight: 600;
 }
+
+/* Cross-platform window drag: -webkit-app-region is a no-op on Linux/WebKitGTK,
+   so the actual dragging comes from the data-tauri-drag-region attribute in the
+   HTML. This just gives those handles a "grab" affordance. */
+[data-tauri-drag-region] { cursor: grab; }
+[data-tauri-drag-region]:active { cursor: grabbing; }
 .input-group { margin-bottom: 10px; }
 input {
   width: 100%; box-sizing: border-box;
